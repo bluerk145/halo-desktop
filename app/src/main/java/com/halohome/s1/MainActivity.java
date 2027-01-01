@@ -420,6 +420,8 @@ public class MainActivity extends Activity implements HomeView.Host, Weather.Lis
 
     public boolean gpsFix() { return TripService.fix; }
     public float totalKm() { return TripService.totalKm; }
+    public int[] navLanes() { return NavInfo.lanes(); }
+    public int[] navLight() { return NavInfo.light(); }
 
     public boolean permFine() { return TripService.permFine; }
 

@@ -66,6 +66,7 @@ final class Weather implements Runnable {
         temp = Float.NaN;
         boolean ok = fetch(true);
         if (!ok) ok = fetch(false);     // 安卓 4.4 车机上 HTTPS 可能握手失败：退回明文 HTTP
+        if (!ok) ok = fetchAmap();      // 两个都不通时：高德天气（无需密钥）
         finish(ok, code, temp);
     }
 
@@ -104,6 +105,69 @@ final class Weather implements Runnable {
             if (c != null) try { c.disconnect(); } catch (Throwable ignored) { }
         }
         return ok;
+    }
+
+    /** 高德天气备用源：按坐标找最近的大城市取城市编码，再查询实时天气 */
+    private boolean fetchAmap() {
+        java.net.HttpURLConnection c = null;
+        lastScheme = "https";
+        try {
+            String ad = nearestAdcode(lat, lon);
+            if (ad == null) { lastReason = "无城市编码"; return false; }
+            URL u = new URL("https://www.amap.com/service/weather?adcode=" + ad);
+            c = (java.net.HttpURLConnection) u.openConnection();
+            ((HttpsURLConnection) c).setSSLSocketFactory(socketFactory(ctx));
+            c.setConnectTimeout(10000);
+            c.setReadTimeout(10000);
+            c.setRequestProperty("User-Agent", "HaloS1/3.16");
+            if (c.getResponseCode() != 200) { lastReason = "高德接口无响应"; return false; }
+            JSONObject live = new JSONObject(read(c.getInputStream())).getJSONObject("data").getJSONArray("data").getJSONObject(0).getJSONObject("live");
+            temp = (float) live.optDouble("temperature", Double.NaN);
+            code = amapCode(live.optString("weather_name", ""));
+            return !Float.isNaN(temp);
+        } catch (Throwable t) {
+            lastReason = shortReason(t);
+            return false;
+        } finally {
+            if (c != null) try { c.disconnect(); } catch (Throwable ignored) { }
+        }
+    }
+
+    /** 高德天气名称 → 本桌面使用的天气代码（与 Open-Meteo 的 WMO 代码一致） */
+    private static int amapCode(String n) {
+        if (n.contains("雷")) return 95;
+        if (n.contains("雪")) return 71;
+        if (n.contains("大雨")) return 55;
+        if (n.contains("中雨")) return 53;
+        if (n.contains("雨")) return 51;
+        if (n.contains("雾") || n.contains("霾")) return 45;
+        if (n.contains("阴")) return 3;
+        if (n.contains("多云")) return 2;
+        if (n.contains("晴")) return 0;
+        return -1;
+    }
+
+    private static final String[][] AD = {
+        {"110000", "39.90", "116.40"}, {"310000", "31.23", "121.47"}, {"440100", "23.13", "113.26"}, {"440300", "22.54", "114.06"},
+        {"510100", "30.57", "104.07"}, {"500100", "29.56", "106.55"}, {"320100", "32.06", "118.80"}, {"330100", "30.27", "120.15"},
+        {"420100", "30.59", "114.31"}, {"610100", "34.34", "108.94"}, {"120000", "39.08", "117.20"}, {"320500", "31.30", "120.58"},
+        {"410100", "34.75", "113.63"}, {"430100", "28.23", "112.94"}, {"350100", "26.07", "119.30"}, {"370100", "36.65", "117.12"},
+        {"370200", "36.07", "120.38"}, {"210200", "38.91", "121.61"}, {"230100", "45.80", "126.53"}, {"220100", "43.82", "125.32"},
+        {"130100", "38.04", "114.51"}, {"140100", "37.87", "112.55"}, {"340100", "31.86", "117.28"}, {"360100", "28.68", "115.89"},
+        {"450100", "22.82", "108.29"}, {"460100", "20.04", "110.34"}, {"520100", "26.65", "106.63"}, {"530100", "24.88", "102.83"},
+        {"620100", "36.06", "103.83"}, {"630100", "36.62", "101.78"}, {"640100", "38.47", "106.23"}, {"650100", "43.83", "87.60"},
+        {"150100", "40.84", "111.75"}, {"330200", "29.87", "121.55"}, {"440400", "22.27", "113.58"}, {"440600", "23.02", "113.11"},
+        {"320200", "31.49", "120.31"}, {"320600", "31.98", "120.89"}, {"370700", "36.70", "119.16"}, {"441300", "23.11", "114.41"},
+    };
+
+    private static String nearestAdcode(double la, double lo) {
+        if (Double.isNaN(la) || Double.isNaN(lo)) return null;
+        String best = null; double bd = 1e9;
+        for (String[] a : AD) {
+            double d = (la - Double.parseDouble(a[1])) * (la - Double.parseDouble(a[1])) + (lo - Double.parseDouble(a[2])) * (lo - Double.parseDouble(a[2]));
+            if (d < bd) { bd = d; best = a[0]; }
+        }
+        return best;
     }
 
     private void finish(final boolean fok, final int fc, final float ft) {

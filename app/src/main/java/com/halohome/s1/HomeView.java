@@ -37,6 +37,8 @@ final class HomeView extends View {
         String unit();
         float speed();
         float totalKm();
+        int[] navLanes();
+        int[] navLight();
         boolean gpsOn();
         boolean gpsFix();
         boolean permFine();
@@ -230,6 +232,7 @@ final class HomeView extends View {
         if (host.navActive()) navPanel(c, col); else gauge(c, col);
         player(c, l);
         totalCard(c, col, l);
+        laneStrip(c, col, l);
         weather(c, col, l);
         dock(c, col, l);
         hud(c, col, l);
@@ -573,6 +576,51 @@ final class HomeView extends View {
         float step = rDock.width() / dn;
         for (int i = 1; i < dn; i++) { float x = rDock.left + step * i; c.drawLine(x, rDock.top + 14, x, rDock.bottom - 14, p); }
         p.setStyle(Paint.Style.FILL);
+    }
+
+    /** 车道引导与红绿灯：导航时显示在顶部中间（仅横屏）。红绿灯在右、车道在左 */
+    private void laneStrip(Canvas c, int col, boolean l) {
+        if (portrait || !host.navActive()) return;
+        int[] ln = host.navLanes(), lt = host.navLight();
+        if (ln == null && lt == null) return;
+        p.setShader(null); p.setPathEffect(null);
+        p.setStyle(Paint.Style.FILL);
+        float cy = 92, right = 688;
+        if (lt != null) {
+            int st = lt[0];
+            int lc = st == 1 ? 0xFFE5484D : st == 2 ? 0xFF30C46A : st == 3 ? 0xFFFFC53D : 0xFF8A9199;
+            tmpF.set(right - 64, cy - 30, right, cy + 30);
+            p.setColor(l ? 0x2E1B1B2E : 0x66FFFFFF);
+            p.setAlpha(255);
+            p.setColor(l ? 0x1F1B1B2E : 0x3CFFFFFF);
+            c.drawRoundRect(tmpF, 12, 12, p);
+            p.setColor(lc);
+            c.drawCircle(right - 32, cy - 12, 9, p);
+            if (lt[1] > 0) txt(c, String.valueOf(lt[1]), right - 32, cy + 24, 16, col, Paint.Align.CENTER, mono);
+            else if (lt[2] > 0) txt(c, lt[2] + "m", right - 32, cy + 24, 12, alpha(col, 0x99), Paint.Align.CENTER, sans);
+            right -= 76;
+        }
+        if (ln != null) {
+            int n = ln[0];
+            float lw = Math.min(34, (right - 372 - 6 * (n - 1)) / (float) n);
+            float total = n * lw + 6 * (n - 1), x0 = right - total;
+            for (int i = 0; i < n; i++) {
+                boolean adv = (ln[1] >> i & 1) != 0;
+                float cx = x0 + i * (lw + 6) + lw / 2;
+                tmpF.set(cx - lw / 2, cy - 30, cx + lw / 2, cy + 30);
+                p.setColor(l ? 0x1F1B1B2E : 0x3CFFFFFF);
+                c.drawRoundRect(tmpF, 8, 8, p);
+                p.setColor(adv ? ACCENT : alpha(col, l ? 0x66 : 0x55));
+                c.drawRect(cx - 5, cy - 2, cx + 5, cy + 20, p);
+                playPath.reset();
+                playPath.moveTo(cx - 13, cy - 2);
+                playPath.lineTo(cx + 13, cy - 2);
+                playPath.lineTo(cx, cy - 21);
+                playPath.close();
+                c.drawPath(playPath, p);
+            }
+        }
+        p.setAlpha(255);
     }
 
     /** 总里程卡：显示自上次清零以来累计的行驶里程；长按可清零 */

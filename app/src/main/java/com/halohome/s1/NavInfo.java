@@ -251,6 +251,41 @@ final class NavInfo {
         }
     }
 
+    private static int intOr0(String s) { try { return Integer.parseInt(s.trim()); } catch (Throwable t) { return 0; } }
+
+    /** 车道信息：{车道数, 推荐车道位掩码}；无数据返回 null。字段格式按高德车机版广播的常见写法宽松解析 */
+    static int[] lanes() {
+        String n = get("drive_way_number", "driveWayNumber", "laneCount", "laneNum");
+        if (n == null) return null;
+        int count = intOr0(n);
+        if (count <= 0 || count > 12) return null;
+        int mask = 0;
+        String a = get("trafficLaneAdvised", "drive_way_lane_Advised", "laneAdvised", "adviseLane");
+        if (a != null) {
+            a = a.trim();
+            if (a.startsWith("[")) a = a.replaceAll("[\\[\\]\"{}", "");
+            if (a.matches("[01]+") && a.length() == count) {           // 每车道一个 0/1
+                for (int i = 0; i < count; i++) if (a.charAt(i) == '1') mask |= 1 << i;
+            } else if (a.contains(",")) {                              // 编号列表
+                for (String p : a.split(",")) { int v = intOr0(p); if (v >= 0 && v < count) mask |= 1 << v; }
+            } else {                                                   // 单个数字：小于车道数视为单个编号，否则视为位掩码
+                int v = intOr0(a);
+                if (v > 0 && v < count) mask = 1 << v; else if (v > 0) mask = v;
+            }
+        }
+        return new int[]{count, mask};
+    }
+
+    /** 红绿灯：{状态, 剩余秒数, 距离(米)}；无数据返回 null。状态 1 红 / 2 绿 / 3 黄（按高德常见取值） */
+    static int[] light() {
+        String s = get("trafficLightStatus", "traffic_light_status", "lightStatus", "trafficLight");
+        if (s == null) return null;
+        int st = intOr0(s);
+        if (st <= 0) return null;
+        return new int[]{st, intOr0(String.valueOf(get("trafficLightTime", "trafficLightRemainTime", "lightTime", "trafficLightCountdown"))),
+                intOr0(String.valueOf(get("trafficLightDist", "trafficLightDistance", "lightDist")))};
+    }
+
     static boolean fresh() { return at > 0 && System.currentTimeMillis() - at < 20000; }
 
     /** 桌面此刻是否应该显示导航面板 */
