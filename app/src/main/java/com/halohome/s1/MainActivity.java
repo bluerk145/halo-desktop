@@ -848,7 +848,17 @@ public class MainActivity extends Activity implements HomeView.Host, Weather.Lis
     private boolean muted;
     private int muteVol;
 
-    public boolean mediaPlaying() { return muted ? false : Desay.mediaPlaying; }
+    private long activeAt;
+    private boolean activeC;
+    public boolean mediaPlaying() {
+        if (muted) return false;
+        long now = SystemClock.elapsedRealtime();
+        if (now - activeAt > 1000L) {
+            activeAt = now;
+            try { activeC = ((android.media.AudioManager) getSystemService(Context.AUDIO_SERVICE)).isMusicActive(); } catch (Throwable t) { activeC = true; }
+        }
+        return activeC;
+    }
 
     public void onPlayerCardTap() {
         // 点击音乐卡 = 播放/暂停（媒体按键经车机蓝牙通道发给手机上的播放器，如 CarOne）。
@@ -856,7 +866,7 @@ public class MainActivity extends Activity implements HomeView.Host, Weather.Lis
         // 不暂停手机：手机一暂停，德赛多媒体就会退出蓝牙音乐、跳到收音机（电流声）。
         // 改为静音 / 恢复车机媒体音量，手机持续播放，车机始终停在蓝牙音乐模式。
         android.media.AudioManager am = (android.media.AudioManager) getSystemService(Context.AUDIO_SERVICE);
-        if (!muted && Desay.mediaPlaying) {
+        if (!muted && am.isMusicActive()) {   // 车机正在输出音频 = 手机在播放（实时判断）
             // 正在出声：只静音，不发暂停指令（车机收到暂停会退出蓝牙音乐、跳到收音机）
             muteVol = am.getStreamVolume(android.media.AudioManager.STREAM_MUSIC);
             if (muteVol < 1) muteVol = Math.max(1, am.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC) / 3);
@@ -867,8 +877,9 @@ public class MainActivity extends Activity implements HomeView.Host, Weather.Lis
             if (muted) {
                 am.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, muteVol, 0);
                 muted = false;
+            } else {
+                Media.send(this, Media.PLAY);   // 默认通道：车机多媒体识别的播放/暂停切换键，此时手机已暂停，按下即播放
             }
-            Media.send(this, Media.PLAY);
         }
         mediaPlaying = !muted;        if (view != null) view.invalidate();
     }
