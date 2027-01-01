@@ -856,14 +856,19 @@ public class MainActivity extends Activity implements HomeView.Host, Weather.Lis
         // 不暂停手机：手机一暂停，德赛多媒体就会退出蓝牙音乐、跳到收音机（电流声）。
         // 改为静音 / 恢复车机媒体音量，手机持续播放，车机始终停在蓝牙音乐模式。
         android.media.AudioManager am = (android.media.AudioManager) getSystemService(Context.AUDIO_SERVICE);
-        if (muted) {
-            am.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, muteVol, 0);
-            muted = false;
-        } else {
+        if (!muted && Desay.mediaPlaying) {
+            // 正在出声：只静音，不发暂停指令（车机收到暂停会退出蓝牙音乐、跳到收音机）
             muteVol = am.getStreamVolume(android.media.AudioManager.STREAM_MUSIC);
             if (muteVol < 1) muteVol = Math.max(1, am.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC) / 3);
             am.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, 0, 0);
             muted = true;
+        } else {
+            // 静音中或手机已暂停：恢复音量，并发送播放信号让手机开始播放
+            if (muted) {
+                am.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, muteVol, 0);
+                muted = false;
+            }
+            Media.send(this, Media.PLAY);
         }
         mediaPlaying = !muted;        if (view != null) view.invalidate();
     }

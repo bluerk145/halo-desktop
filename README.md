@@ -1,19 +1,25 @@
-# Halo 桌面
+# Halo 桌面（吉利远景 S1 2018 款车机版）
 
-Android 车机/平板用的轻量桌面启动器（Halo 桌面）。
+为吉利远景 S1 2018 款（德赛西威车机，安卓 4.4.1，1024×600）编写的车机桌面，Halo 主题风格。纯 Java Canvas 绘制，无 AndroidX，minSdk 19。
 
-- 包名 `com.halohome.s1`，版本 3.15.7
-- 大图标 + 横屏适配，适合车机与平板
-- 纯本地运行，无联网、无广告
+## 功能
+
+- 巡航表盘（速度环）、高德导航面板、总里程 / 行程 / 行驶时间 / 平均速度 / 海拔
+- 天气（Open-Meteo）、蓝牙与 Wi-Fi 状态、多媒体歌名与播放状态显示
+- 音乐卡：静音 / 恢复音量，静音中或手机暂停时点击会发送播放信号
+- 功能栏 6 / 8 / 10 键可自定义（应用或内置功能），三套可切换的背景风格
+- 德赛西威多媒体音源直达、蓝牙状态识别；开机自启
 
 ## 构建
 
-```bash
-export JAVA_HOME=/path/to/jdk17
-export ANDROID_HOME=/path/to/android-sdk
-gradle assembleDebug assembleRelease
+需要 JDK 17 与 Android SDK（compileSdk 35）。命令行：
+
 ```
+gradle assembleRelease
+```
+
+签名材料不在仓库中，请自行配置 `keystore.properties`。
 
 ## 说明
 
-个人项目，未附带开源许可证。
+详见 `使用说明.txt`（随发布包提供）。
