@@ -875,15 +875,15 @@ public class MainActivity extends Activity implements HomeView.Host, Weather.Lis
         Media.send(this, Media.PLAY);
         lastWasPause = pausing;
         if (pausing) {
-            // 多媒体收到暂停后会自动跳到收音机（电流声）；分几次把音源切回蓝牙音乐
-            long[] delays = {800L, 2000L, 3500L};
-            for (int i = 0; i < delays.length; i++) {
-                h.postDelayed(new Runnable() {
-                    public void run() {
+            // 多媒体收到暂停后会自动跳到收音机。改为进入车机的蓝牙音乐应用，
+            // 让音源留在蓝牙音乐上（多媒体的 modeAction 页面入口不一定接受切换）。
+            h.postDelayed(new Runnable() {
+                public void run() {
+                    if (!openBtMusicApp()) {
                         try { Desay.openMode(MainActivity.this, Desay.BT); } catch (Throwable ignored) { }
                     }
-                }, delays[i]);
-            }
+                }
+            }, 1000L);
         }
         mediaPlaying = !lastWasPause;        if (view != null) view.invalidate();
     }
@@ -933,6 +933,16 @@ public class MainActivity extends Activity implements HomeView.Host, Weather.Lis
     /** 点状态栏：没权限就申请，否则打开系统定位设置 */
     /** 巡航表：点一下进导航，长按更换导航应用（同底部「地图」键） */
     public void onGaugeTap() { openNav(); }
+
+    private boolean openBtMusicApp() {
+        try {
+            android.content.Intent i = getPackageManager().getLaunchIntentForPackage(Media.BT_PKG);
+            if (i == null) return false;
+            i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(i);
+            return true;
+        } catch (Throwable t) { return false; }
+    }
 
     public void onTotalLong() {
         new AlertDialog.Builder(this)
