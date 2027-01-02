@@ -880,7 +880,8 @@ public class MainActivity extends Activity implements HomeView.Host, Weather.Lis
                 am.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, muteVol, 0);
                 muted = false;
             } else {
-                Media.send(this, Media.PLAY);   // 默认通道：车机多媒体识别的播放/暂停切换键，此时手机已暂停，按下即播放
+                // 手机已暂停：向车机的蓝牙音乐应用发送播放键（与原厂桌面相同的通道）
+                Media.sendToBt(this, android.view.KeyEvent.KEYCODE_MEDIA_PLAY);
             }
         }
         mediaPlaying = !muted;        if (view != null) view.invalidate();
