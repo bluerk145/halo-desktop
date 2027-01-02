@@ -847,13 +847,12 @@ public class MainActivity extends Activity implements HomeView.Host, Weather.Lis
     }
 
     private boolean mediaPlaying;
-    private boolean muted;
-    private int muteVol;
+    private boolean lastWasPause;   // 桌面上一次发出的是「暂停」（之后导航语音也可能让音频通道暂时活跃，不能据此判定在播放）
 
     private long activeAt;
     private boolean activeC;
     public boolean mediaPlaying() {
-        if (muted) return false;
+        if (lastWasPause) return false;
         long now = SystemClock.elapsedRealtime();
         if (now - activeAt > 1000L) {
             activeAt = now;
@@ -865,26 +864,21 @@ public class MainActivity extends Activity implements HomeView.Host, Weather.Lis
     public void onPlayerCardTap() {
         // 点击音乐卡 = 播放/暂停（媒体按键经车机蓝牙通道发给手机上的播放器，如 CarOne）。
         // 不再跳转到车机的多媒体应用；要更换蓝牙音频应用请长按音乐卡。
-        // 不暂停手机：手机一暂停，德赛多媒体就会退出蓝牙音乐、跳到收音机（电流声）。
-        // 改为静音 / 恢复车机媒体音量，手机持续播放，车机始终停在蓝牙音乐模式。
+        // 点击音乐卡 = 播放 / 暂停手机上的音乐。指令直接发给车机的蓝牙音乐应用（与原厂桌面相同的通道），
+        // 不经过多媒体应用（它收到暂停后会跳到收音机）。导航语音和音乐共用蓝牙通道，因此不做静音。
         android.media.AudioManager am = (android.media.AudioManager) getSystemService(Context.AUDIO_SERVICE);
-        if (!muted && am.isMusicActive()) {   // 车机正在输出音频 = 手机在播放（实时判断）
-            // 正在出声：只静音，不发暂停指令（车机收到暂停会退出蓝牙音乐、跳到收音机）
-            muteVol = am.getStreamVolume(android.media.AudioManager.STREAM_MUSIC);
-            if (muteVol < 1) muteVol = Math.max(1, am.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC) / 3);
-            am.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, 0, 0);
-            muted = true;
+        boolean active;
+        long now = SystemClock.elapsedRealtime();
+        if (now - activeAt > 600L) { activeAt = now; try { activeC = am.isMusicActive(); } catch (Throwable t) { activeC = true; } }
+        active = activeC;
+        if (!lastWasPause && active) {
+            Media.sendToBt(this, android.view.KeyEvent.KEYCODE_MEDIA_PAUSE);
+            lastWasPause = true;
         } else {
-            // 静音中或手机已暂停：恢复音量，并发送播放信号让手机开始播放
-            if (muted) {
-                am.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, muteVol, 0);
-                muted = false;
-            } else {
-                // 手机已暂停：向车机的蓝牙音乐应用发送播放键（与原厂桌面相同的通道）
-                Media.sendToBt(this, android.view.KeyEvent.KEYCODE_MEDIA_PLAY);
-            }
+            Media.sendToBt(this, android.view.KeyEvent.KEYCODE_MEDIA_PLAY);
+            lastWasPause = false;
         }
-        mediaPlaying = !muted;        if (view != null) view.invalidate();
+        mediaPlaying = !lastWasPause;        if (view != null) view.invalidate();
     }
 
     public void onPlayerCardLong() {
