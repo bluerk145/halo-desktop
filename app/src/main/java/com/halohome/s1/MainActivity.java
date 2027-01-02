@@ -864,19 +864,26 @@ public class MainActivity extends Activity implements HomeView.Host, Weather.Lis
     public void onPlayerCardTap() {
         // 点击音乐卡 = 播放/暂停（媒体按键经车机蓝牙通道发给手机上的播放器，如 CarOne）。
         // 不再跳转到车机的多媒体应用；要更换蓝牙音频应用请长按音乐卡。
-        // 点击音乐卡 = 播放 / 暂停手机上的音乐。指令直接发给车机的蓝牙音乐应用（与原厂桌面相同的通道），
-        // 不经过多媒体应用（它收到暂停后会跳到收音机）。导航语音和音乐共用蓝牙通道，因此不做静音。
+        // 播放/暂停切换键，走车机多媒体（已验证能控制手机）。蓝牙音乐应用的媒体键通道在这台车机上无效。
         android.media.AudioManager am = (android.media.AudioManager) getSystemService(Context.AUDIO_SERVICE);
-        boolean active;
         long now = SystemClock.elapsedRealtime();
-        if (now - activeAt > 600L) { activeAt = now; try { activeC = am.isMusicActive(); } catch (Throwable t) { activeC = true; } }
-        active = activeC;
-        if (!lastWasPause && active) {
-            Media.sendToBt(this, android.view.KeyEvent.KEYCODE_MEDIA_PAUSE);
-            lastWasPause = true;
-        } else {
-            Media.sendToBt(this, android.view.KeyEvent.KEYCODE_MEDIA_PLAY);
-            lastWasPause = false;
+        if (now - activeAt > 600L) {
+            activeAt = now;
+            try { activeC = am.isMusicActive(); } catch (Throwable t) { activeC = true; }
+        }
+        boolean pausing = !lastWasPause && activeC;
+        Media.send(this, Media.PLAY);
+        lastWasPause = pausing;
+        if (pausing) {
+            // 多媒体收到暂停后会自动跳到收音机（电流声）；分几次把音源切回蓝牙音乐
+            long[] delays = {800L, 2000L, 3500L};
+            for (int i = 0; i < delays.length; i++) {
+                h.postDelayed(new Runnable() {
+                    public void run() {
+                        try { Desay.openMode(MainActivity.this, Desay.BT); } catch (Throwable ignored) { }
+                    }
+                }, delays[i]);
+            }
         }
         mediaPlaying = !lastWasPause;        if (view != null) view.invalidate();
     }
